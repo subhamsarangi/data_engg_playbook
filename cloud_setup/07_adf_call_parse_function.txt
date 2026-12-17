@@ -1,0 +1,32 @@
+07. PHASE 2: CALL parse_invoice FROM ADF
+========================================
+Pipeline "pl_parse_invoices" with parameter folder (e.g. invoices/swiftfreight/2026-11).
+
+1. Get Metadata "List bronze files"
+     Dataset ds_adls_csv: container=bronze, folder=@pipeline().parameters.folder, file empty
+     Field list: Child items
+   (For several carriers, list bronze/invoices/<carrier> in an outer ForEach, or give the
+   inner activity a Get Metadata per carrier. Keep it simple at first: one carrier.)
+2. ForEach "Each invoice file"
+     Items:        @activity('List bronze files').output.childItems
+     Sequential:   off; Batch count: 4 (parallel, but gentle)
+     Inside: Azure Function activity "Parse invoice"
+       Linked service: ls_func
+       Function name:  parse_invoice
+       Method:         POST
+       Body:           {"blob_path": "@{concat('bronze/', pipeline().parameters.folder, '/', item().name)}"}
+       Retry: 2, Retry interval: 30 s, Timeout: 0.00:04:00
+3. Debug. Each activity output shows the JSON the Function returned (lines, rejects,
+   output path). Silver parquet appears under silver/invoice_lines/carrier=<carrier>/.
+
+THINGS THAT BITE
+  * The Azure Function activity requires the Function to return a JSON OBJECT (not an
+    array). All our functions return objects.
+  * The activity times out after ~230 seconds regardless of settings, because of the HTTP
+    gateway. parse_invoice finishes in well under that for one file. For anything longer use
+    the Durable start-and-poll pattern (file 08).
+  * Non-2xx responses fail the activity. We return 422 for "unsupported layout" so you see a
+    clear error; retrying a 422 won't help, so set Retry = 0 on that activity if you prefer.
+  * Rejects: if "rejects" > 0 in the output, bad rows were quarantined to
+    silver/invoice_rejects/. Add an If Condition on @greater(activity('Parse invoice').output.rejects,0)
+    to alert someone (file 11).

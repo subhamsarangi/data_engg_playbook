@@ -1,0 +1,30 @@
+12. CI/CD WITH GITHUB ACTIONS
+=============================
+The workflow file .github/workflows/ci.yml already exists:
+  * every push / PR: install deps, ruff, pytest        (CI, no Azure needed)
+  * push to main: deploy the Function App               (CD, needs the setup below)
+
+SET UP PASSWORDLESS DEPLOYMENT (OIDC, no stored secrets)
+1. Entra ID (Azure AD) > App registrations > New registration "gh-freightaudit-deploy".
+2. That app > Certificates & secrets > Federated credentials > Add credential:
+     Scenario: GitHub Actions deploying Azure resources
+     Organization/Repository: <your-github-user>/<repo> | Entity type: Branch | Branch: main
+3. Give the app permission to deploy: Function App > Access control (IAM) > Add role
+   assignment > "Website Contributor" (or Contributor on the resource group) > select the app.
+4. GitHub repo > Settings > Secrets and variables > Actions > add (these are IDs, not secrets
+   in the dangerous sense):
+     AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID, FUNCTION_APP_NAME
+5. Un-comment the "deploy" job block in ci.yml (it is commented so CI passes before Azure
+   exists). Push to main; watch Actions.
+
+ADF CI/CD (separate concern)
+  ADF stores pipelines as JSON. Configure Git integration (ADF Studio > Manage > Git
+  configuration > GitHub) so edits happen on a feature branch, you open a PR, and
+  "Publish" generates ARM templates on the adf_publish branch. For multiple environments
+  (dev/prod) deploy those ARM templates with parameter overrides in a release job.
+  For learning, Git integration + manual publish is enough.
+
+COMMON ERRORS
+  * AADSTS70021 "No matching federated identity record": branch/repo name in the federated
+    credential doesn't exactly match.
+  * 403 on deploy: the service principal lacks a role on the Function App.

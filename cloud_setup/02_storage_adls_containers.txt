@@ -1,0 +1,26 @@
+02. STORAGE ACCOUNT (ADLS GEN2) AND CONTAINERS
+==============================================
+1. Portal > Create a resource > Storage account.
+   Resource group: rg-freightaudit-dev | Name: stfreightaudit<suffix> | Region: same as RG
+   Performance: Standard | Redundancy: LRS (cheapest; fine for learning)
+   Advanced tab: tick "Enable hierarchical namespace" (this is what makes it ADLS Gen2).
+   Create.
+2. Storage account > Data storage > Containers > + Container, create:
+      bronze   silver   gold   reference   state
+3. Upload synthetic data (generate it locally first):
+      python scripts/run_local_pipeline.py          # creates ./.local_lake
+   Then in the portal (Storage browser) or with Azure Storage Explorer, upload:
+      .local_lake/bronze/invoices/**   ->  bronze/invoices/**   (keep folder structure!)
+      .local_lake/bronze/erp/shipments.csv  ->  bronze/erp/shipments.csv
+      .local_lake/reference/contracts.json  ->  reference/contracts.json
+   Do NOT upload ground_truth/ or mock_api/ (those are for local testing only).
+   The folder layout bronze/invoices/<carrier>/<yyyy-mm>/<file> matters: parse_invoice
+   infers the carrier from it.
+4. (Optional) Lifecycle management: Data management > Lifecycle management, add a rule
+   to delete bronze blobs older than 30 days to avoid clutter.
+
+VERIFY: browsing bronze > invoices > swiftfreight > 2026-11 shows the CSV files.
+
+COMMON ERRORS
+  * 403 later, from your own login in Storage browser: your USER needs the role
+    "Storage Blob Data Contributor" on the account (IAM > Add role assignment > yourself).

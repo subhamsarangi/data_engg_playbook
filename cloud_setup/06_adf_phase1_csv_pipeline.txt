@@ -1,0 +1,49 @@
+06. PHASE 1: PURE-ADF INGEST OF ONE CARRIER'S CSV INVOICES
+==========================================================
+Goal: learn ADF with NO Functions. Copy swiftfreight CSVs into bronze, then normalize them
+to the silver parquet schema with a Mapping Data Flow.
+
+(Our Python parser can also do this; here you build it by hand to feel where ADF is good
+and where carrier-specific logic starts to hurt.)
+
+A. LANDING -> BRONZE COPY PIPELINE  "pl_ingest_swiftfreight"
+1. Author > Pipelines > New. Parameters: run_date (string).
+2. Upload the CSVs to a container folder "landing/swiftfreight/" first (create a container
+   "landing" or simulate SFTP by using a different folder).
+3. Activities:
+   Get Metadata  (name: List files)
+     Dataset ds_adls_csv with container=landing, folder=swiftfreight, file=(empty)
+     Field list: Child items
+   ForEach  (name: Each file)
+     Items:  @activity('List files').output.childItems
+     Inside: Copy data
+       Source: ds_adls_csv container=landing folder=swiftfreight file=@item().name
+       Sink:   ds_adls_csv container=bronze  folder=invoices/swiftfreight/@{formatDateTime(utcnow(),'yyyy-MM')}  file=@item().name
+       Copy behavior: none / preserve hierarchy
+4. Validate, then Debug. Check bronze/invoices/swiftfreight/<yyyy-mm>/.
+
+IDEMPOTENCY: a Copy to the same path overwrites, so reruns are safe. Keep file names
+stable (don't add timestamps to the file name).
+
+B. NORMALIZE WITH A MAPPING DATA FLOW  "df_swiftfreight_to_silver"
+1. Author > Data flows > New mapping data flow.
+2. Source: ds_adls_csv (container=bronze, wildcard path invoices/swiftfreight/*/*.csv).
+3. Transformations:
+   - Derived column: ship_date = toDate(ShipDate,'yyyy-MM-dd')
+                     service_level = iif(Service=='EXP','expedited','standard')
+                     charge_type = case(ChargeCode=='FRT','base',ChargeCode=='FSC','fuel','accessorial')
+                     amount = toDecimal(Amount,12,2) ; weight_kg = toDecimal(WeightKg,10,3)
+                     carrier = 'swiftfreight'
+   - Select: rename InvoiceNo->invoice_id, Line->line_no, Tracking->tracking_number,
+             CustRef->reference, Origin->origin, Dest->destination; drop raw columns.
+4. Sink: ds_adls_parquet -> silver/invoice_lines/carrier=swiftfreight/
+   Match the column names/types in freight_audit/schemas.py INVOICE_LINE_SCHEMA so ADF and
+   Python output are interchangeable.
+5. Add a Data flow activity to the pipeline after the ForEach.
+   Compute: General purpose, 8 cores minimum, and set Time to live = 0 (or small) on the
+   integration runtime so the cluster does not idle on your bill.
+   Turn "Data flow debug" ON only while testing, and OFF afterwards.
+
+REFLECT: now imagine 15 carriers, each with different headers, date formats, decimal
+commas, lb vs kg and PDFs. That is the maintenance cliff the Python layouts
+(freight_audit/parsing/layouts.py) solve, which motivates Phase 2.

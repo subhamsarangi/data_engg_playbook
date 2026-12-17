@@ -1,0 +1,52 @@
+08. PHASE 3: START THE DURABLE FUNCTION FROM ADF AND WAIT FOR IT
+================================================================
+Durable orchestrations run asynchronously: the starter returns HTTP 202 immediately with a
+statusQueryGetUri. ADF has no built-in "wait for Durable", so we do start-and-poll.
+(Use Web activities, not the Azure Function activity, because we need the 202 + status URL.)
+
+Pipeline "pl_fetch_carrier_events", parameter run_date (string, yyyy-MM-dd).
+ Variables: status (string)
+
+1. Web activity "Start orchestration"
+     URL:     https://func-freightaudit-<suffix>.azurewebsites.net/api/events/start
+     Method:  POST
+     Headers: Content-Type: application/json
+              x-functions-key: (from Key Vault: add a Web activity "Get key" first that calls
+              the Key Vault REST API with managed identity, or use a Key Vault secret
+              reference via the Key Vault linked service where supported; simplest for
+              learning: paste the host key into a pipeline SecureString parameter.)
+     Body:    {"run_date":"@{pipeline().parameters.run_date}","carriers":["swiftfreight","northstar","bluehaul"]}
+   Output contains statusQueryGetUri.
+2. Set variable "status" = Running
+3. Until activity "Wait until done"
+     Expression: @not(equals(variables('status'),'Running'))
+     Timeout: 0.01:00:00
+     Inside:
+       a. Wait activity: 20 seconds
+       b. Web activity "Poll": GET @{activity('Start orchestration').output.statusQueryGetUri}
+          (the URL already embeds the auth code)
+       c. Set variable status = @activity('Poll').output.runtimeStatus
+          (a Set variable cannot reference the variable it sets inside the same expression
+           in some cases; if you hit that error, use a second variable "status_tmp" then copy.)
+4. If Condition: @equals(variables('status'),'Completed') else Fail activity
+   with message @{activity('Poll').output.output}.
+
+IDEMPOTENCY TEST (important to try)
+  Run the pipeline twice for the same run_date. The second run's start call returns the
+  EXISTING completed instance (instance id = fetch-events-<run_date>) instead of re-pulling.
+  To force a re-pull, terminate/purge the instance via the Durable HTTP API or choose a new
+  run_date.
+
+WHAT YOU SHOULD SEE
+  bronze/carrier_events/<carrier>/run=<run_date>/page_00000.json ...
+  state/events_watermark.json updated ONLY after every carrier finished.
+  In Function App > Application Insights: the orchestration, activity executions, and
+  durable timers if the (mock) API returned 429.
+
+MOCK API IN THE CLOUD
+  The mock server is a local Python script (mock_carrier_api/server.py). To let Azure call it you
+  need a public URL: either (a) a dev tunnel / ngrok to your laptop, or (b) containerize it
+  and run it on Azure Container Apps (free grant covers light use). Then set CARRIER_BASE_URLS
+  to that URL. Alternatively run this phase locally with Core Tools + Azurite:
+      azurite &    python -m mock_carrier_api.server &    func start
+  and POST to http://localhost:7071/api/events/start (no ADF needed to learn Durable).

@@ -1,0 +1,12 @@
+.venv
+.git*
+tests
+scripts
+cloud_setup
+mock_carrier_api
+.local_lake
+local.settings.json
+__pycache__
+.pytest_cache
+requirements-dev.txt
+README.md

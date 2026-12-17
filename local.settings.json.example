@@ -1,0 +1,19 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "FUNCTIONS_WORKER_RUNTIME": "python",
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+
+    "LOCAL_LAKE_DIR": ".local_lake",
+
+    "CARRIER_BASE_URLS": "{\"swiftfreight\":\"http://127.0.0.1:8081/swiftfreight\",\"northstar\":\"http://127.0.0.1:8081/northstar\",\"bluehaul\":\"http://127.0.0.1:8081/bluehaul\"}",
+    "CARRIER_SWIFTFREIGHT_API_KEY": "swiftfreight-key",
+    "CARRIER_SWIFTFREIGHT_API_SECRET": "swiftfreight-secret",
+    "CARRIER_NORTHSTAR_API_KEY": "northstar-key",
+    "CARRIER_NORTHSTAR_API_SECRET": "northstar-secret",
+    "CARRIER_BLUEHAUL_API_KEY": "bluehaul-key",
+    "CARRIER_BLUEHAUL_API_SECRET": "bluehaul-secret",
+
+    "TEAMS_WEBHOOK_URL": ""
+  }
+}

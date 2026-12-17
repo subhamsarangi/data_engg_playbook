@@ -1,0 +1,18 @@
+01. ACCOUNT, BUDGET, RESOURCE GROUP
+===================================
+1. Create / sign in to an Azure account (portal.azure.com). New accounts get a time-limited
+   free credit; check what yours shows under Subscriptions > your subscription.
+2. BUDGET ALERT (do this before creating anything):
+   Portal > Cost Management + Billing > Cost Management > Budgets > Add
+     Scope: your subscription | Amount: 10 (or whatever you are comfortable with)
+     Alert conditions: 50%, 90%, 100% of actual spend; add your email.
+3. Create the RESOURCE GROUP:
+   Resource groups > Create > name rg-freightaudit-dev > region of your choice.
+   Everything else goes in this group so cleanup is one click.
+4. Install tooling locally:
+   - Azure CLI                      then:  az login
+   - Azure Functions Core Tools v4
+   - Azurite (VS Code extension "Azurite", or: npm i -g azurite)
+   - VS Code extensions: Azure Functions, Azure Resources, Azure Data Factory (optional)
+
+VERIFY: `az account show` prints your subscription; the resource group exists.

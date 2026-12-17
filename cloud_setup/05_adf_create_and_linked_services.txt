@@ -1,0 +1,38 @@
+05. DATA FACTORY, LINKED SERVICES, DATASETS
+===========================================
+CREATE
+1. Create a resource > Data Factory (V2). Name adf-freightaudit-<suffix>, same RG/region.
+   Git configuration: you can configure GitHub now (recommended) or later (file 12).
+2. Data Factory > Settings > Identity: the system-assigned managed identity is on by default.
+   Grant it, on the DATA LAKE storage account, "Storage Blob Data Contributor".
+   Grant it, on the Key Vault, "Key Vault Secrets User".
+3. Open Azure Data Factory Studio (Launch studio).
+
+LINKED SERVICES (Manage > Linked services > New). A linked service is a connection
+definition, like a connection string object.
+ a) AzureDataLakeStorage  "ls_adls"        Auth type: System Assigned Managed Identity
+                                           Storage account: your lake. Test connection.
+ b) Azure Key Vault       "ls_kv"          Base URL of your vault; auth: managed identity.
+ c) Azure Function        "ls_func"        Function App URL: https://func-freightaudit-<suffix>.azurewebsites.net
+                                           Function key: choose "Azure Key Vault" > ls_kv,
+                                           add a secret "func-host-key" (the host key from
+                                           file 04) in Key Vault first.
+ d) (optional) Azure SQL / SFTP for a real ERP / carrier drop; not needed with synthetic data.
+
+DATASETS (Author > + > Dataset). A dataset points at data inside a linked service.
+Create PARAMETERIZED datasets so one dataset serves many files:
+ - ds_adls_csv      ADLS Gen2, DelimitedText, linked service ls_adls
+                    Parameters: container, folder, file
+                    File path: @dataset().container / @dataset().folder / @dataset().file
+                    First row as header: on
+ - ds_adls_parquet  same but Parquet, parameters container + folder (+file)
+ - ds_adls_json     JSON, same idea (for carrier event pages)
+
+VERIFY: Test connection succeeds on ls_adls and ls_kv; "Preview data" works on ds_adls_csv
+when you give it container=bronze folder=erp file=shipments.csv.
+
+ADF EXPRESSION NOTES
+  Expressions start with @ and use functions: @pipeline().parameters.run_date,
+  @item().name, @activity('Get Metadata1').output.childItems, @concat('a','b'),
+  @formatDateTime(utcnow(),'yyyy-MM-dd'). Strings that mix text and expressions use
+  @{...} interpolation:  "bronze/invoices/@{item().name}".

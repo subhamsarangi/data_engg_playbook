@@ -1,0 +1,32 @@
+10. TAIL OF THE PIPELINE: MATCH + VALIDATE, THEN NOTIFY
+=======================================================
+Master pipeline "pl_freight_audit_master", parameter run_date.
+
+Order of activities (each "On success" dependency):
+  Execute pipeline  pl_parse_invoices (per carrier)        file 07
+  Execute pipeline  pl_fetch_carrier_events                file 08
+  Data flow         df_build_shipments                     file 09
+  Azure Function    "Match and validate"
+        Function: match_and_validate_fn   (route match_and_validate)  Method: POST
+        Body: {"run_id":"@{pipeline().parameters.run_date}"}
+        Retry: 1, Timeout: 0.00:04:00
+  If Condition      @greater(activity('Match and validate').output.findings, 0)
+     True branch:   Azure Function "Notify"
+        Function: notify_disputes   Method: POST
+        Body: {"run_id":"@{pipeline().parameters.run_date}"}
+
+TEAMS WEBHOOK
+  In Teams: channel > Workflows > "Post to a channel when a webhook request is received"
+  (the old "Incoming Webhook" connector is being retired). Copy the URL into Key Vault
+  secret teams-webhook-url. Until then notify_disputes returns status "dry_run" and a text
+  preview, which is also a nice way to see what finance would get.
+  notify_disputes writes gold/notifications/run=<run_id>.json so a pipeline retry does not
+  send a second message. Send "force": true in the body to override.
+
+GOLD OUTPUT
+  gold/findings/run=<run_id>/findings.parquet     one row per finding (deterministic finding_id)
+  gold/line_matches/run=<run_id>/matches.parquet  how every invoice line was matched
+Load these to wherever Power BI reads from (file 14).
+
+FAILURE ALERTS (ADF): Monitor > Alerts & metrics > New alert rule on "Failed pipeline runs
+metrics" > action group with your email.

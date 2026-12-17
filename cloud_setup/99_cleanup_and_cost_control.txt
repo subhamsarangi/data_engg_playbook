@@ -1,0 +1,21 @@
+99. CLEANUP AND COST CONTROL
+============================
+AFTER EVERY SESSION
+  [ ] ADF Studio: turn OFF "Data flow debug".
+  [ ] ADF Studio > Manage > Triggers: stop any running triggers.
+  [ ] Stop the local mock API / tunnel if you exposed one.
+
+WHEN FINISHED WITH THE PROJECT
+  1. Portal > Resource groups > rg-freightaudit-dev > Delete resource group
+     (type the name to confirm). This deletes the storage, Key Vault, Function App,
+     Data Factory and App Insights.
+  2. Key Vault soft-delete keeps the NAME reserved for ~90 days by default. If you plan to
+     recreate it, use a new name or purge it: Key vaults > Manage deleted vaults > Purge.
+  3. Entra ID > App registrations > delete gh-freightaudit-deploy.
+  4. Cost Management > Cost analysis: confirm spend stops growing next day.
+  5. Delete the budget alert if you like.
+
+WHERE MONEY ACTUALLY GOES (in rough order)
+  1. Mapping Data Flow cluster minutes (debug sessions left on are the classic mistake)
+  2. Always-ready / Premium Function instances (we don't use them)
+  3. Storage and Log Analytics ingestion (tiny at this scale)

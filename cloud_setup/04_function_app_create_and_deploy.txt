@@ -1,0 +1,56 @@
+04. FUNCTION APP: CREATE, IDENTITY, RBAC, DEPLOY, TEST
+=====================================================
+CREATE
+1. Create a resource > Function App > choose the "Flex Consumption" hosting option.
+   Name: func-freightaudit-<suffix> | RG: rg-freightaudit-dev | Region: same
+   Runtime stack: Python | Version: 3.11 (3.10-3.12 are supported on Flex Consumption)
+   Instance memory: 2048 MB | Storage account for the app: pick/create a SEPARATE small
+   storage account (do not reuse the data lake).
+   Monitoring tab: enable Application Insights (create new: appi-freightaudit-dev).
+   Create.
+
+MANAGED IDENTITY AND RBAC (this is where most 403s come from)
+2. Function App > Settings > Identity > System assigned > On > Save. Copy nothing; the
+   portal creates a service principal for the app.
+3. Give that identity access (IAM > Add role assignment > Managed identity > select the app):
+   - on the DATA LAKE storage account:  "Storage Blob Data Contributor"
+   - on the Key Vault:                  "Key Vault Secrets User"
+   Role assignments can take a few minutes to take effect.
+
+APP SETTINGS (Function App > Settings > Environment variables > App settings)
+4. Add:
+   STORAGE_ACCOUNT_URL            https://stfreightaudit<suffix>.blob.core.windows.net
+   CARRIER_BASE_URLS              {"swiftfreight":"<url>/swiftfreight","northstar":"<url>/northstar","bluehaul":"<url>/bluehaul"}
+   CARRIER_SWIFTFREIGHT_API_KEY   @Microsoft.KeyVault(SecretUri=https://kv-freightaudit-<suffix>.vault.azure.net/secrets/carrier-swiftfreight-api-key/)
+   CARRIER_SWIFTFREIGHT_API_SECRET  @Microsoft.KeyVault(SecretUri=.../secrets/carrier-swiftfreight-api-secret/)
+   (repeat for NORTHSTAR and BLUEHAUL)
+   TEAMS_WEBHOOK_URL              @Microsoft.KeyVault(SecretUri=.../secrets/teams-webhook-url/)
+   After saving, each Key Vault-backed setting should show a green check "Key vault Reference".
+   A red X means the identity lacks the role, or the URI is wrong.
+
+DEPLOY (pick one)
+ A) VS Code: Azure extension > Functions > right-click your app > Deploy to Function App...
+ B) CLI from the repo root:   func azure functionapp publish func-freightaudit-<suffix>
+    (Flex Consumption: requires a recent Core Tools; run `func --version` and update if the
+    publish command errors.)
+ Remote build installs requirements.txt for you.
+
+TEST
+5. Function App > Functions: you should see parse_invoice, start_fetch_events,
+   fetch_events_orchestrator, fetch_carrier_orchestrator, fetch_page_activity,
+   commit_watermark_activity, match_and_validate_fn, notify_disputes.
+   (If the list is empty: Monitoring > Log stream / Application Insights shows import errors.)
+6. Get a key: Function App > App keys > "default" host key (or per-function keys).
+7. Call it:
+   curl -X POST "https://func-freightaudit-<suffix>.azurewebsites.net/api/parse_invoice?code=<KEY>" \
+        -H "Content-Type: application/json" \
+        -d '{"blob_path":"bronze/invoices/swiftfreight/2026-11/SF-202611-001.csv"}'
+   Expect JSON with "lines": 40-ish and "output": "silver/invoice_lines/carrier=.../<hash>.parquet".
+   Check silver/ in the storage account: the parquet file exists.
+8. Run it twice: the same output path is rewritten (idempotency).
+
+COMMON ERRORS
+  * 500 with AuthorizationPermissionMismatch  -> missing "Storage Blob Data Contributor".
+  * Key Vault reference red X                 -> missing "Key Vault Secrets User" or typo.
+  * Works locally, fails in Azure             -> STORAGE_ACCOUNT_URL missing (it then falls
+                                                  back to a local folder that doesn't exist).

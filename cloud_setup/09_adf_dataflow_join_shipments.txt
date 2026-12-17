@@ -1,0 +1,29 @@
+09. DATA FLOW: JOIN ERP SHIPMENTS WITH CARRIER EVENTS -> silver/shipments
+=========================================================================
+This is the cloud version of pipeline.build_shipments().
+
+SOURCES
+  src_erp     ds_adls_csv  bronze/erp/shipments.csv       (in real life: Azure SQL table)
+  src_events  ds_adls_json bronze/carrier_events/*/run=*/*.json   (wildcard; each file is a JSON array)
+              In source options set JSON setting "Array of documents".
+
+TRANSFORMS
+  1. Filter on events:       event_type == 'delivered'
+  2. Aggregate on events (dedupe): group by carrier, tracking_number;
+        delivered_at = max(toTimestamp(occurred_at)),  actual_service_level = last(service_level)
+     (Reruns/overlapping windows can deliver the same event twice; this makes the join safe.)
+  3. Join: left join src_erp (left) with events (right) on
+        erp.carrier == events.carrier && erp.tracking_number == events.tracking_number
+  4. Derived column / Select: produce exactly the columns and types of
+        freight_audit/schemas.py SHIPMENT_SCHEMA
+        (weight_kg decimal(10,3); ship_date date; delivered_at timestamp)
+  5. Sink: ds_adls_parquet -> silver/shipments/ , "Clear the folder" ON.
+        (Full-refresh output keeps the sink idempotent; fine at this data size.)
+
+COST DISCIPLINE
+  * Use the default Azure integration runtime with a small compute size, TTL 0-5 min.
+  * Debug runs spin a cluster (~5 min startup). Batch your debugging; turn debug OFF.
+  * Run it from a pipeline Data flow activity; check Monitor > Pipeline runs for duration.
+
+VERIFY: silver/shipments/ contains one parquet; ~300 rows for the default synthetic set.
+If delivered_at is null for every row, the join keys don't match (check whitespace/case).

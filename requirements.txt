@@ -1,0 +1,9 @@
+# Runtime dependencies (deployed with the Function App)
+azure-functions
+azure-functions-durable
+azure-identity
+azure-storage-blob
+pdfplumber
+rapidfuzz
+pyarrow
+requests

@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest
+reportlab   # only used to generate synthetic PDF invoices
+ruff

@@ -1,0 +1,19 @@
+14. POWER BI DISPUTE DASHBOARD (Power BI Desktop, free)
+======================================================
+1. Install Power BI Desktop.
+2. Get data > Azure > Azure Data Lake Storage Gen2 > URL:
+     https://stfreightaudit<suffix>.dfs.core.windows.net/gold
+   Sign in with an account that has "Storage Blob Data Reader" on the lake.
+3. Transform data: filter to gold/findings/run=*/findings.parquet and expand the Parquet
+   content (use the "Parquet" function over the Content column). Combine all runs into one
+   table "findings". Do the same for matches.
+   (Simple alternative: download the parquet files and load them with Get data > Parquet.)
+4. Visuals to build:
+   - Card: total recoverable (sum of recoverable where severity = "dispute")
+   - Bar: recoverable by carrier; stacked by code
+   - Line: recoverable per run_id over time
+   - Table: top findings (carrier, invoice_id, line_no, code, recoverable, explanation)
+   - Card: count of severity = "review" (the human work queue)
+5. Keep it in Desktop. Publishing/sharing needs a paid Power BI license; you don't need it
+   to learn the pattern.
+SKIP: DAX tuning, row-level security, incremental refresh.

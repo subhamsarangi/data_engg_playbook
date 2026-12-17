@@ -1,0 +1,25 @@
+11. OBSERVABILITY: APPLICATION INSIGHTS AND ADF MONITORING
+==========================================================
+APPLICATION INSIGHTS (already attached in file 04)
+1. Application Insights > Logs. Useful KQL:
+     requests | where timestamp > ago(1d) | summarize count(), avg(duration) by name
+     traces   | where message startswith "parsed" | order by timestamp desc
+     exceptions | order by timestamp desc | take 20
+     traces | where message contains "started fetch-events"
+2. Live metrics: watch a run in real time while ADF triggers it.
+3. Transaction search / "End-to-end transaction details" follows one request through logs.
+   Because our logs include the blob path / run id, search for those.
+4. Failures blade: shows exceptions grouped, great for 422/500 triage.
+5. Durable Functions: each orchestration/activity appears as a function execution. A run
+   waiting on a durable timer shows no activity, that is expected (and free).
+
+ADF MONITORING
+1. ADF Studio > Monitor > Pipeline runs: drill into a run to see each activity's
+   input/output JSON, including the Function responses.
+2. Data Factory > Diagnostic settings: send "Pipeline runs / Activity runs" to a Log
+   Analytics workspace to query history with KQL (ADFActivityRun, ADFPipelineRun tables).
+3. Alerts: create an alert rule for failed pipeline runs (see end of file 10).
+
+SUGGESTED SELF-EXERCISE
+  Add a custom metric/log line with the number of rejects per invoice and chart "rejects by
+  carrier" in an Application Insights workbook.

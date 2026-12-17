@@ -1,0 +1,22 @@
+13. TRIGGERS
+============
+Add triggers to pl_freight_audit_master (ADF Studio > Add trigger > New/Edit).
+
+A) SCHEDULE trigger (simplest): daily at 02:00 UTC. Pass run_date:
+     @formatDateTime(trigger().scheduledTime,'yyyy-MM-dd')
+   Use trigger().scheduledTime, NOT utcnow(): a rerun of the same scheduled slot then
+   gets the SAME run_date, which is what makes the Durable instance id and gold paths
+   idempotent.
+
+B) STORAGE EVENT trigger: fires when a blob is created (e.g. a new invoice lands in
+   bronze/invoices/). Requires the Microsoft.EventGrid resource provider registered on the
+   subscription (Subscriptions > Resource providers). Trigger parameters:
+     @triggerBody().folderPath and @triggerBody().fileName
+   Good for "process invoice as it arrives"; beware of bursts of many files.
+
+C) TUMBLING WINDOW trigger: fixed, non-overlapping time windows with retry and backfill
+   support. Pass @trigger().outputs.windowStartTime. Best for the carrier-events watermark
+   style of incremental loading when you need guaranteed windows.
+
+IMPORTANT: publish the trigger and START it (Manage > Triggers > Start). Triggers don't run
+in Debug mode. Stop triggers when you finish, to avoid surprise runs.
